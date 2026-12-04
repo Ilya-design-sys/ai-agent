@@ -3,6 +3,7 @@
 import os
 import sys
 from src.agent import HabitAgent
+from src.api import ApiError
 from src.storage import HabitStorage, StorageError
 
 
@@ -12,6 +13,7 @@ def print_help() -> None:
     print("  add <название> <дней> — добавить привычку и цель")
     print("  list                  — показать все привычки и прогресс")
     print("  done <id>             — отметить привычку за сегодня")
+    print("  book <запрос>         — найти книгу для привычки чтения")
     print("  help                  — вывести эту справку")
     print("  exit                  — штатно завершить работу\n")
 
@@ -91,6 +93,27 @@ def handle_done(agent: HabitAgent, args: list) -> None:
         )
 
 
+def handle_book(agent: HabitAgent, args: list) -> None:
+    if not args:
+        print("Ошибка: укажите название книги. Пример: book Atomic Habits")
+        return
+    query = " ".join(args)
+    try:
+        result = agent.find_book(query)
+    except (ValueError, ApiError) as err:
+        print(f"Ошибка: {err}")
+        return
+
+    if not result.get("found"):
+        print(f"Книги по запросу '{query}' не найдены.")
+        return
+
+    print(
+        f"Найдена книга: «{result['title']}» | "
+        f"Автор: {result['author']} | Год: {result['year']}"
+    )
+
+
 def main() -> None:
     storage_path = os.getenv("HABIT_STORAGE_PATH", "data/habits.json")
     try:
@@ -133,6 +156,8 @@ def main() -> None:
             handle_list(agent)
         elif command == "done":
             handle_done(agent, args)
+        elif command == "book":
+            handle_book(agent, args)
         else:
             print(
                 f"Неизвестная команда '{command}'. "
