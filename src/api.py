@@ -49,12 +49,12 @@ class BookApiClient:
         except ValueError as err:
             raise ApiError("Не удалось разобрать JSON-ответ сервера.") from err
 
-        if not isinstance(payload, dict) or not isinstance(
-            payload.get("docs"), list
-        ):
+        if not isinstance(payload, dict):
+            raise ApiError("В ответе отсутствуют обязательные данные.")
+        docs = payload.get("docs")
+        if not isinstance(docs, list):
             raise ApiError("В ответе сервера отсутствуют обязательные данные.")
 
-        docs = payload["docs"]
         if not docs:
             return {"found": False}
 
@@ -64,11 +64,9 @@ class BookApiClient:
             raise ApiError("В ответе сервера отсутствует название книги.")
 
         authors = first.get("author_name")
-        author = (
-            authors[0]
-            if isinstance(authors, list) and authors
-            else "Неизвестен"
-        )
+        author = "Неизвестен"
+        if isinstance(authors, list) and authors:
+            author = authors[0]
         year = first.get("first_publish_year", "неизвестен")
 
         return {
