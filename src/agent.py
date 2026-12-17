@@ -3,6 +3,8 @@
 from datetime import date
 from typing import List, Optional
 from src.api import BookApiClient
+from src.chat import ChatHistory
+from src.llm import OllamaClient
 from src.storage import HabitStorage
 
 
@@ -13,9 +15,13 @@ class HabitAgent:
         self,
         storage: HabitStorage,
         api_client: Optional[BookApiClient] = None,
+        llm_client: Optional[OllamaClient] = None,
+        chat_history: Optional[ChatHistory] = None,
     ) -> None:
         self.storage = storage
         self.api_client = api_client or BookApiClient()
+        self.llm_client = llm_client or OllamaClient()
+        self.chat_history = chat_history or ChatHistory()
 
     def create_habit(self, name: str, target_days: int) -> dict:
         clean_name = name.strip()
@@ -37,3 +43,17 @@ class HabitAgent:
 
     def find_book(self, query: str) -> dict:
         return self.api_client.search_book(query)
+
+    def chat_reply(self, user_text: str) -> str:
+        """Отправляет реплику в LLM с учётом истории, возвращает ответ."""
+        clean = user_text.strip()
+        if not clean:
+            raise ValueError("Реплика не может быть пустой.")
+
+        messages = self.chat_history.build_messages(clean)
+        reply = self.llm_client.chat(messages)
+        self.chat_history.add_exchange(clean, reply)
+        return reply
+
+    def clear_chat(self) -> None:
+        self.chat_history.clear()

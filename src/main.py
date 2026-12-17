@@ -4,6 +4,7 @@ import os
 import sys
 from src.agent import HabitAgent
 from src.api import ApiError
+from src.llm import LlmError
 from src.storage import HabitStorage, StorageError
 
 
@@ -14,6 +15,7 @@ def print_help() -> None:
     print("  list                  — показать все привычки и прогресс")
     print("  done <id>             — отметить привычку за сегодня")
     print("  book <запрос>         — найти книгу для привычки чтения")
+    print("  chat                  — войти в режим диалога с моделью")
     print("  help                  — вывести эту справку")
     print("  exit                  — штатно завершить работу\n")
 
@@ -114,6 +116,38 @@ def handle_book(agent: HabitAgent, args: list) -> None:
     )
 
 
+def handle_chat(agent: HabitAgent) -> None:
+    """Отдельный режим диалога с LLM."""
+    print("Чат запущен. Введите /clear для" " очистки истории " "или /exit для выхода.")
+    while True:
+        try:
+            user_input = input("chat> ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nВыход из чата.")
+            return
+
+        if not user_input:
+            continue
+
+        if user_input.lower() == "/exit":
+            print("Выход из чата.")
+            return
+
+        if user_input.lower() == "/clear":
+            agent.clear_chat()
+            print("История чата очищена.")
+            continue
+
+        try:
+            reply = agent.chat_reply(user_input)
+            print(reply)
+        except ValueError as err:
+            print(f"Ошибка: {err}")
+        except LlmError as err:
+            print(f"Ошибка модели: {err}")
+            print("История сохранена. Попробуйте ещё раз или введите /exit.")
+
+
 def main() -> None:
     storage_path = os.getenv("HABIT_STORAGE_PATH", "data/habits.json")
     try:
@@ -158,6 +192,8 @@ def main() -> None:
             handle_done(agent, args)
         elif command == "book":
             handle_book(agent, args)
+        elif command == "chat":
+            handle_chat(agent)
         else:
             print(
                 f"Неизвестная команда '{command}'. "
